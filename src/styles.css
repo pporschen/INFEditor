@@ -558,6 +558,61 @@ button.active kbd {
   pointer-events: none;
 }
 
+/* code listing (Text tool, type Code): verbatim, monospace, line numbers */
+.code-frame {
+  fill: transparent;
+  stroke: var(--stroke);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.code-hit {
+  fill: transparent;
+}
+.code-gutter-sep {
+  stroke: var(--muted);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.code-text,
+.code-ln {
+  dominant-baseline: hanging;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+.code-text {
+  fill: var(--ink);
+}
+.code-text.placeholder {
+  fill: var(--muted);
+  font-style: italic;
+}
+.code-ln {
+  fill: var(--muted);
+  cursor: pointer;
+}
+.code-lang {
+  fill: var(--muted);
+  pointer-events: none;
+}
+/* code fields: specific enough to beat .expr-input / .editor-modal-input
+   (they wrap and use a proportional font); code must not wrap */
+textarea.code-input {
+  font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, 'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+  font-size: 16px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  overflow-x: auto;
+  tab-size: 4;
+}
+.editor-modal textarea.code-input {
+  font-size: 18px;
+  resize: vertical;
+}
+
 /* free-standing text label */
 .free-text {
   font-size: calc(16px * var(--label-scale, 1));

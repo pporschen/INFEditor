@@ -1,6 +1,6 @@
 import { forwardRef, useLayoutEffect, useMemo, useRef, Fragment, type CSSProperties, type ReactNode } from "react";
 import type { Doc, DiagEdge, TableLoop, Mode, Selection, Shape } from "./types";
-import { GRID, center, anchor, halfExtents, PAGE_W, PAGE_H, PAGE_MARGIN, pageTop } from "./geometry";
+import { GRID, center, anchor, halfExtents, PAGE_W, PAGE_H, PAGE_MARGIN, pageTop, CODE_FONT } from "./geometry";
 import { GATES } from "./gates";
 
 const LOOP_BASE = 30; // base bulge distance of a self-loop, in px
@@ -1675,6 +1675,147 @@ export const Canvas = forwardRef<SVGSVGElement, Props>(function Canvas(
 						const selected = (selection?.kind === "text" && selection.id === t.id) || multi.has("text:" + t.id);
 						const px = t.x * GRID;
 						const py = t.y * GRID;
+						if (t.kind === "code") {
+							// verbatim code listing: line-number gutter + monospace body.
+							// Rendered as typed — no highlighting, no checks (exam rule).
+							const TAB = 4;
+							const srcLines = t.text ? t.text.split("\n") : [""];
+							const lineStart: number[] = [];
+							let off = 0;
+							for (const l of srcLines) {
+								lineStart.push(off);
+								off += l.length + 1;
+							}
+							// tabs expand to the next multiple of TAB columns
+							const expand = (l: string) => {
+								let out = "";
+								for (const ch of l) out += ch === "\t" ? " ".repeat(TAB - (out.length % TAB)) : ch;
+								return out;
+							};
+							const shown = srcLines.map(expand);
+							const fontPx = 15 * (t.size ?? 1) * labelScale;
+							if (measureCtx) measureCtx.font = `${fontPx}px ${CODE_FONT}`;
+							const charW = measureCtx ? measureCtx.measureText("0").width || fontPx * 0.6 : fontPx * 0.6;
+							const lineH = fontPx * 1.45;
+							const pad = fontPx * 0.6;
+							const digits = String(srcLines.length).length;
+							const gutterW = Math.max(2, digits) * charW + pad * 2;
+							const codeX = px + gutterW + pad;
+							const cols = Math.max(24, ...shown.map((l) => l.length));
+							const boxW = gutterW + pad * 2 + cols * charW;
+							const boxH = srcLines.length * lineH + pad * 2;
+							const fontStyle: CSSProperties = {
+								fontSize: `calc(${15 * (t.size ?? 1)}px * var(--label-scale, 1))`,
+								fontFamily: CODE_FONT,
+							};
+							// map a click x on rendered line i back to a source offset
+							const caretAt = (i: number, localX: number) => {
+								const col = Math.max(0, Math.round((localX - codeX) / charW));
+								const l = srcLines[i];
+								let w = 0;
+								let k = 0;
+								while (k < l.length) {
+									const cw = l[k] === "\t" ? TAB - (w % TAB) : 1;
+									if (w + cw / 2 > col) break;
+									w += cw;
+									k++;
+								}
+								return lineStart[i] + k;
+							};
+							const onLineClick = (i: number) => (e: React.MouseEvent<SVGElement>) => {
+								if (mode !== "select") {
+									onTextClick(t.id);
+									return;
+								}
+								e.stopPropagation();
+								const svg = (e.currentTarget as SVGGraphicsElement).ownerSVGElement;
+								const ctm = svg?.getScreenCTM();
+								if (!svg || !ctm) {
+									onTextCaret(t.id, lineStart[i]);
+									return;
+								}
+								const pt = svg.createSVGPoint();
+								pt.x = e.clientX;
+								pt.y = e.clientY;
+								onTextCaret(t.id, caretAt(i, pt.matrixTransform(ctm.inverse()).x));
+							};
+							return (
+								<g key={t.id}>
+									{selected && (
+										<rect
+											className="ui-only text-edit-box"
+											x={px - 6}
+											y={py - 6}
+											width={boxW + 12}
+											height={boxH + 12}
+											rx={8}
+										/>
+									)}
+									<rect
+										className="code-frame"
+										x={px}
+										y={py}
+										width={boxW}
+										height={boxH}
+										rx={4}
+										onClick={() => onTextClick(t.id)}
+									/>
+									<line
+										className="code-gutter-sep"
+										x1={px + gutterW}
+										y1={py}
+										x2={px + gutterW}
+										y2={py + boxH}
+									/>
+									<text
+										className="code-lang"
+										x={px + boxW}
+										y={py - 4}
+										textAnchor="end"
+										style={{ fontFamily: CODE_FONT, fontSize: `calc(${11 * (t.size ?? 1)}px * var(--label-scale, 1))` }}
+									>
+										{t.lang === "go" ? "Go" : "Java"}
+									</text>
+									{shown.map((ln, i) => {
+										const y = py + pad + i * lineH;
+										return (
+											<Fragment key={i}>
+												<text
+													className="code-ln"
+													x={px + gutterW - pad}
+													y={y}
+													textAnchor="end"
+													style={fontStyle}
+													onClick={() => onTextClick(t.id)}
+												>
+													{i + 1}
+												</text>
+												{/* hit strip so clicks between glyphs still land on the line */}
+												<rect
+													className="code-hit"
+													x={px + gutterW}
+													y={y - (lineH - fontPx) / 2}
+													width={boxW - gutterW}
+													height={lineH}
+													onClick={onLineClick(i)}
+													style={{ cursor: mode === "select" ? "text" : undefined }}
+												/>
+												<text
+													className={`code-text${t.text ? "" : " placeholder"}`}
+													x={codeX}
+													y={y}
+													style={{ ...fontStyle, cursor: mode === "select" ? "text" : undefined }}
+													onClick={onLineClick(i)}
+												>
+													{/* NBSP keeps indentation (SVG collapses spaces) */}
+													{t.text ? ln.replace(/ /g, "\u00a0") || "\u00a0" : "// Code…"}
+												</text>
+											</Fragment>
+										);
+									})}
+								</g>
+							);
+						}
 						if (t.kind === "text") {
 							// multi-line plain text (real newlines); left/centre aligned
 							// break on real newlines and on double-backslash (like labels);

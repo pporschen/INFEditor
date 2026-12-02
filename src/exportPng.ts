@@ -64,6 +64,14 @@ export function applyLightStyles(root: Element, ls: number) {
 	});
 	setStyle(root, ".text-block.bold", { "font-weight": "700" });
 	setStyle(root, ".text-box-border", { fill: "none", stroke: LIGHT.stroke, "stroke-width": "0.75" });
+	// code listings keep their inline monospace font-family/size
+	setStyle(root, ".code-frame", { fill: "none", stroke: LIGHT.stroke, "stroke-width": "1.5" });
+	setStyle(root, ".code-hit", { fill: "none" });
+	setStyle(root, ".code-gutter-sep", { stroke: "#888888", "stroke-width": "1" });
+	setStyle(root, ".code-text", { fill: LIGHT.ink, "dominant-baseline": "hanging" });
+	setStyle(root, ".code-ln", { fill: "#777777", "dominant-baseline": "hanging" });
+	setStyle(root, ".code-lang", { fill: "#777777" });
+	setStyle(root, ".code-text.placeholder", { fill: "#777777" });
 	setStyle(root, ".table-cell", { fill: LIGHT.bg, stroke: LIGHT.stroke, "stroke-width": "1.5" });
 	setStyle(root, ".qm-group-sep", { stroke: LIGHT.stroke, "stroke-width": "3" });
 	setStyle(root, ".pi-cover-line", { stroke: LIGHT.stroke, "stroke-width": "2" });

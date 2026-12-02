@@ -93,6 +93,14 @@ Live: **https://pporschen.github.io/INFEditor/**
   default kind for the Text tool). Selecting a `'text'` block shows a soft-accent
   editing box (`.text-edit-box`, screen-only) and clicking it drops the caret at
   the clicked character (`onTextCaret`, via `lineStart` source offsets).
+  `'code'` = a **code listing** (Text tool → Code; `lang` `'java'|'go'` is only a
+  tag): monospace (`CODE_FONT` in geometry.ts, ligatures off), line-number
+  gutter, frame, verbatim (NBSP keeps indents, tabs expand to 4). Per the
+  never-solve rule there is **no highlighting, completion, bracket closing or
+  checking**; `codeKeyDown` only does whitespace (Tab = 4 spaces, Shift+Tab
+  outdent, Enter repeats the indent). `.code-input` fields are excluded from the
+  brace-Tab jump (`braceTab.ts`). Expand opens the modal in code mode (wide, no
+  wrap, no markup preview).
 - **DiagTable** `{id, x, y, cols, rows, cw, header, cells[][], inputCols?, math?, loops?}` —
   tables + truth-table shells. `math` wraps cells in `$…$` on export. `loops` are
   **KV/Karnaugh group markings** (`TableLoop {r1,c1,r2,c2,color,label}`): rounded

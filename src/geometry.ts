@@ -91,3 +91,8 @@ export function topAnchor(n: DiagNode): Pt {
 export function clamp(v: number, lo: number, hi: number): number {
 	return Math.max(lo, Math.min(hi, v));
 }
+
+// Font stack for code listings: editor-style monospace that ships with the
+// OS (no web font, the build is a single offline file). Ligatures are turned
+// off in CSS so `!=` / `->` print as typed.
+export const CODE_FONT = "'Cascadia Mono', 'Cascadia Code', Consolas, 'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace";

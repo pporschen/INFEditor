@@ -28,6 +28,8 @@ export function onBraceTab(e: KeyboardEvent) {
 	if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
 	const el = e.target;
 	if (!(el instanceof HTMLTextAreaElement) && !(el instanceof HTMLInputElement && el.type === "text")) return;
+	// code listings: Tab indents there (codeKeyDown), braces are just code
+	if (el.classList.contains("code-input")) return;
 	const caret = el.selectionEnd;
 	if (caret == null) return;
 	const to = braceTabTarget(el.value, caret);

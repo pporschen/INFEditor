@@ -57,14 +57,19 @@ export interface DiagLine {
 	labelRot?: LabelRotation; // line label rotation in 90-degree steps
 }
 
+export type CodeLang = "java" | "go";
+
 // A free-standing text item. 'label' = short, math markup (renderRich, `\\`).
 // 'text' = a multi-line plain-text block (real newlines, no markup).
+// 'code' = a verbatim source listing: monospace, line numbers, no markup and
+// deliberately no highlighting/completion/checking (exam integrity).
 export interface DiagText {
 	id: string;
 	x: number;
 	y: number;
 	text: string;
-	kind?: "label" | "text";
+	kind?: "label" | "text" | "code";
+	lang?: CodeLang; // kind='code' only: language tag shown on the listing
 	size?: number; // font-size multiplier (default 1)
 	align?: "left" | "center";
 	bold?: boolean;

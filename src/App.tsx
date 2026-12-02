@@ -284,7 +284,7 @@ export default function App() {
 	const [activeTabId, setActiveTabId] = useState(() => initialWorkspace.activeId);
 	const [mode, setMode] = useState<Mode>("select");
 	const [shape, setShape] = useState<Shape>("circle");
-	const [textKind, setTextKind] = useState<"label" | "text">("text");
+	const [textKind, setTextKind] = useState<"label" | "text" | "code">("text");
 	const [profile, setProfile] = useState<Profile>(() => {
 		const saved = localStorage.getItem(PROFILE_KEY);
 		return saved === "cs" || saved === "math" ? saved : "cs";
@@ -358,6 +358,7 @@ export default function App() {
 		title: string;
 		value: string;
 		multiline: boolean;
+		code?: boolean; // code listing: monospace, no wrap, no markup preview
 	} | null>(null);
 	const [notesDraft, setNotesDraft] = useState<string | null>(null);
 	const attachLabel = (el: HTMLInputElement | HTMLTextAreaElement | null) => {
@@ -416,9 +417,15 @@ export default function App() {
 
 	const viewBox: View = { x: view.x, y: view.y, w: view.w, h: view.w * aspect };
 
-	function openExpandedEditor(title: string, value: string, multiline: boolean, onChange: (next: string) => void) {
+	function openExpandedEditor(
+		title: string,
+		value: string,
+		multiline: boolean,
+		onChange: (next: string) => void,
+		code = false,
+	) {
 		expandedApplyRef.current = onChange;
-		setExpandedEditor({ title, value, multiline });
+		setExpandedEditor({ title, value, multiline, code });
 	}
 
 	function setExpandedValue(value: string) {
@@ -1450,6 +1457,35 @@ export default function App() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [mode, selection]);
 
+	// Code field keys. Pure typing aids, never content: Tab inserts 4 spaces
+	// (instead of leaving the field), Shift+Tab removes up to 4 leading spaces,
+	// Enter repeats the current line's leading whitespace. No bracket closing,
+	// no completion — the listing is exactly what was typed.
+	function codeKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>, onText: (text: string) => void) {
+		const ta = e.currentTarget;
+		const v = ta.value;
+		const a = ta.selectionStart;
+		const b = ta.selectionEnd;
+		const lineBegin = v.lastIndexOf("\n", a - 1) + 1;
+		// edit the field in place so the caret is right immediately (a deferred
+		// caret fix would race fast typing), then sync the store to it
+		const apply = (replacement: string, from: number, to: number, caretMode: SelectionMode) => {
+			e.preventDefault();
+			ta.setRangeText(replacement, from, to, caretMode);
+			onText(ta.value);
+		};
+		if (e.key === "Tab" && !e.shiftKey) {
+			apply("    ", a, b, "end");
+		} else if (e.key === "Tab" && e.shiftKey) {
+			e.preventDefault();
+			const lead = /^ {1,4}/.exec(v.slice(lineBegin))?.[0].length ?? 0;
+			if (lead) apply("", lineBegin, lineBegin + lead, "preserve");
+		} else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+			const indent = /^[ \t]*/.exec(v.slice(lineBegin, a))?.[0] ?? "";
+			apply("\n" + indent, a, b, "end");
+		}
+	}
+
 	// nudge a text label by a fraction of a cell (same step as wires)
 	function nudgeText(dx: number, dy: number) {
 		const t = selection?.kind === "text" ? doc.texts.find((x) => x.id === selection.id) : null;
@@ -2009,6 +2045,13 @@ export default function App() {
 							>
 								Text field
 							</button>
+							<button
+								className={textKind === "code" ? "active" : ""}
+								onClick={() => setTextKind("code")}
+								title="Code listing (Java / Go): monospace with line numbers, typed verbatim"
+							>
+								Code
+							</button>
 						</div>
 					</div>
 				)}
@@ -2202,7 +2245,7 @@ export default function App() {
 							? "Now dwell on the end point of the wire."
 							: "Dwell start then end; keep drawing. Select a wire (Select mode) to edit it.")}
 					{mode === "text" &&
-						`Dwell anywhere to drop a ${textKind === "text" ? "multi-line text block" : "label"}, then type it.`}
+						`Dwell anywhere to drop a ${textKind === "code" ? "code listing" : textKind === "text" ? "multi-line text block" : "label"}, then type it.`}
 					{mode === "deriv" &&
 						"Dwell to start a derivation, then type each line and reason. You do the algebra; it makes the LaTeX."}
 					{mode === "table" &&
@@ -2303,25 +2346,43 @@ export default function App() {
 					<div className="editor-modal-backdrop" onClick={() => setExpandedEditor(null)}>
 						<div className="editor-modal" onClick={(e) => e.stopPropagation()}>
 							<div className="editor-modal-title">{expandedEditor.title}</div>
-							<div className="editor-modal-preview-wrap">
-								<div className="editor-modal-preview-title">Preview</div>
-								{expandedEditor.value.trim() ? (
-									<div className="editor-modal-preview">
-										<svg
-											ref={modalPreviewRef}
-											className="editor-modal-preview-svg"
-											style={{ height: `${modalPreviewHeight}px` }}
-										>
-											<text x={12} y={24} className="editor-modal-preview-text">
-												{renderLines(modalPreviewSource, 12, 30)}
-											</text>
-										</svg>
-									</div>
-								) : (
-									<div className="editor-modal-preview empty">(empty)</div>
-								)}
-							</div>
-							{expandedEditor.multiline ? (
+							{!expandedEditor.code && (
+								<div className="editor-modal-preview-wrap">
+									<div className="editor-modal-preview-title">Preview</div>
+									{expandedEditor.value.trim() ? (
+										<div className="editor-modal-preview">
+											<svg
+												ref={modalPreviewRef}
+												className="editor-modal-preview-svg"
+												style={{ height: `${modalPreviewHeight}px` }}
+											>
+												<text x={12} y={24} className="editor-modal-preview-text">
+													{renderLines(modalPreviewSource, 12, 30)}
+												</text>
+											</svg>
+										</div>
+									) : (
+										<div className="editor-modal-preview empty">(empty)</div>
+									)}
+								</div>
+							)}
+							{expandedEditor.code ? (
+								<textarea
+									autoFocus
+									className="editor-modal-input code-input"
+									rows={16}
+									spellCheck={false}
+									autoCorrect="off"
+									autoCapitalize="off"
+									autoComplete="off"
+									value={expandedEditor.value}
+									onChange={(e) => setExpandedValue(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === "Escape") setExpandedEditor(null);
+										else codeKeyDown(e, setExpandedValue);
+									}}
+								/>
+							) : expandedEditor.multiline ? (
 								<textarea
 									ref={expandedTextareaRef}
 									autoFocus
@@ -2809,7 +2870,86 @@ export default function App() {
 						<p className="muted">Or dwell an empty cell (Select mode) to move it.</p>
 					</>
 				)}
-				{selectedText && selectedText.kind !== "text" && (
+				{selectedText && selectedText.kind === "code" && (
+					<>
+						<label>
+							Code
+							<textarea
+								ref={attachLabel}
+								className="expr-input code-input"
+								rows={14}
+								spellCheck={false}
+								autoCorrect="off"
+								autoCapitalize="off"
+								autoComplete="off"
+								value={selectedText.text}
+								onChange={(e) => dispatch({ type: "SET_TEXT", id: selectedText.id, text: e.target.value })}
+								onKeyDown={(e) => {
+									if (e.key === "Escape") {
+										e.currentTarget.blur();
+										setSelection(null);
+									} else codeKeyDown(e, (text) => dispatch({ type: "SET_TEXT", id: selectedText.id, text }));
+								}}
+								autoFocus
+							/>
+							<button
+								type="button"
+								className="expand-field-btn"
+								onClick={() =>
+									openExpandedEditor(
+										`Code (${selectedText.lang === "go" ? "Go" : "Java"})`,
+										selectedText.text,
+										true,
+										(value) => dispatch({ type: "SET_TEXT", id: selectedText.id, text: value }),
+										true,
+									)
+								}
+							>
+								Expand
+							</button>
+						</label>
+						<p className="muted">
+							Typed verbatim: no highlighting, completion or checking. Tab = 4 spaces, Enter keeps the
+							indent, Esc = done. Expand for a wide editor.
+						</p>
+						<span className="group-title">Language</span>
+						<div className="btn-grid">
+							{(
+								[
+									["java", "Java"],
+									["go", "Go"],
+								] as const
+							).map(([lang, name]) => (
+								<button
+									key={lang}
+									className={(selectedText.lang ?? "java") === lang ? "active" : ""}
+									onClick={() => dispatch({ type: "SET_TEXT_LANG", id: selectedText.id, lang })}
+								>
+									{name}
+								</button>
+							))}
+						</div>
+						<span className="group-title">Font size</span>
+						<div className="btn-grid">
+							<button onClick={() => dispatch({ type: "SET_TEXT_SIZE", id: selectedText.id, delta: -0.1 })}>A−</button>
+							<button onClick={() => dispatch({ type: "SET_TEXT_SIZE", id: selectedText.id, delta: 0.1 })}>A＋</button>
+						</div>
+						<span className="group-title">Move (1/4 cell)</span>
+						<div className="dpad">
+							<span />
+							<button onClick={() => nudgeText(0, -LINE_STEP)}>↑</button>
+							<span />
+							<button onClick={() => nudgeText(-LINE_STEP, 0)}>←</button>
+							<span />
+							<button onClick={() => nudgeText(LINE_STEP, 0)}>→</button>
+							<span />
+							<button onClick={() => nudgeText(0, LINE_STEP)}>↓</button>
+							<span />
+						</div>
+						<p className="muted">Or dwell an empty cell (Select mode) to move it.</p>
+					</>
+				)}
+				{selectedText && (selectedText.kind ?? "label") === "label" && (
 					<>
 						<label>
 							Text
@@ -3754,7 +3894,7 @@ export default function App() {
 				{profile === "cs" &&
 					((selectedNode && selectedNode.shape !== "dot") ||
 						selectedEdge ||
-						(selectedText && selectedText.kind !== "text") ||
+						(selectedText && (selectedText.kind ?? "label") === "label") ||
 						selectedLineId ||
 						(selectedTable && cellSel) ||
 						(selectedDeriv && derivStep != null)) && (

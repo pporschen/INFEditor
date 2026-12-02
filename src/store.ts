@@ -2,6 +2,7 @@ import { useReducer } from "react";
 import { kvHeaderRow, kvHeaderCol } from "./kv";
 import { GRID, halfExtents } from "./geometry";
 import type {
+	CodeLang,
 	Doc,
 	DiagNode,
 	DiagTable,
@@ -37,7 +38,8 @@ export type Action =
 	| { type: "SET_LINE_ARROW"; id: string; arrow: LineArrow }
 	| { type: "SET_LINE_LABEL"; id: string; label: string }
 	| { type: "SET_LINE_LABEL_POS"; id: string; pos: LabelPos }
-	| { type: "ADD_TEXT"; id: string; x: number; y: number; kind: "label" | "text" }
+	| { type: "ADD_TEXT"; id: string; x: number; y: number; kind: "label" | "text" | "code" }
+	| { type: "SET_TEXT_LANG"; id: string; lang: CodeLang }
 	| { type: "SET_TEXT"; id: string; text: string }
 	| { type: "SET_TEXT_SIZE"; id: string; delta: number }
 	| { type: "SET_TEXT_ALIGN"; id: string; align: "left" | "center" }
@@ -334,6 +336,7 @@ function docReducer(doc: Doc, a: Action): Doc {
 						text: "",
 						kind: a.kind,
 						...(a.kind === "text" ? { size: 1, align: "left" as const } : {}),
+						...(a.kind === "code" ? { size: 1, lang: "java" as const } : {}),
 					},
 				],
 			};
@@ -358,6 +361,11 @@ function docReducer(doc: Doc, a: Action): Doc {
 			return {
 				...doc,
 				texts: doc.texts.map((t) => (t.id === a.id ? { ...t, align: a.align } : t)),
+			};
+		case "SET_TEXT_LANG":
+			return {
+				...doc,
+				texts: doc.texts.map((t) => (t.id === a.id ? { ...t, lang: a.lang } : t)),
 			};
 		case "TOGGLE_TEXT_BOLD":
 			return {
